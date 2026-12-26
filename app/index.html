@@ -265,7 +265,9 @@ window.google={script:{run:corri_(),url:{getLocation:function(cb){setTimeout(fun
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 </script>
 <script>
-var TIPO=CACHE_.tipo||'';
+/* prima apertura: il tipo di scheda non si sa ancora, quindi le schede streetlifting (omino alle trazioni) si riconoscono da un'impronta del codice */
+var STREET_=[1536347737, 3691455735];
+var TIPO=(function(s){var x=5381;for(var i=0;i<s.length;i++)x=(Math.imul(x,33)^s.charCodeAt(i))>>>0;return STREET_.indexOf(x)>=0?'sl':''})(SCHEDA_);
 var COLORE=CACHE_.colore||'';
 var NOME=CACHE_.nome||'';
 var D=null, st={tab:'all',w:null,d:0,pd:0};
