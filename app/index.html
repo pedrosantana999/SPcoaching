@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SP Coaching</title>
-<link rel="manifest" href="manifest.json">
+<script>
+  // iPhone usa direttamente il link aperto: il manifest serve solo agli altri
+  if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) document.write('<link rel="manifest" href="manifest.json">');
+</script>
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,6 +27,13 @@
   #loader img { width: 110px; height: 110px; border-radius: 24px; }
   #loader p { margin: 0; font-size: 15px; letter-spacing: .5px; }
   #loader.hide { opacity: 0; pointer-events: none; }
+  #inst { position: fixed; left: 0; right: 0; top: 0; z-index: 3; box-sizing: border-box; height: 58px; display: flex; align-items: center; gap: 10px;
+    padding: 0 12px; background: #0f1b33; color: #fff; font: 600 14px/1.25 Arial, sans-serif; border-bottom: 1px solid #2f7bff; }
+  #inst[hidden] { display: none; }
+  #inst span { flex: 1; }
+  #inst button { border: 0; border-radius: 10px; font: 700 14px Arial, sans-serif; padding: 11px 16px; background: #2f7bff; color: #fff; }
+  #inst #no { background: transparent; color: #a3a3a3; padding: 11px 8px; }
+  body.barra #app { top: 58px; height: calc(100% - 58px); }
   #msg { color: #fff; text-align: center; padding: 0 30px; line-height: 1.5; }
 </style>
 </head>
@@ -32,12 +42,19 @@
   <img src="icon-512.png" alt="">
   <p id="msg">Caricamento della tua scheda…</p>
 </div>
+<div id="inst" hidden>
+  <span id="itxt">Installa l'app sul telefono</span>
+  <button type="button" id="si">Installa</button>
+  <button type="button" id="no" aria-label="Chiudi">✕</button>
+</div>
 <iframe id="app" title="Scheda di allenamento" allow="clipboard-write"></iframe>
 <script>
   // Link della web app (lo stesso per tutti i clienti). Cambia solo se rifai il deployment con un link nuovo.
   var WEB_APP = "https://script.google.com/macros/s/AKfycbxnUbiroAKjTFXr9Ag3atb3Q4kOaVlrEi-vh2rkcxCn32yLXpp1cUbYxEML6foZtkvDEQ/exec";
 
   var s = new URLSearchParams(location.search).get("s");
+  // l'app installata si apre senza codice: usa quello dell'ultimo link aperto su questo telefono
+  try { if (s) localStorage.setItem("sp_scheda", s); else s = localStorage.getItem("sp_scheda"); } catch (x) {}
   var loader = document.getElementById("loader");
   var frame = document.getElementById("app");
 
@@ -45,9 +62,58 @@
     document.getElementById("msg").textContent =
       "Link incompleto: apri il link che ti ha mandato il tuo coach.";
   } else {
-    frame.addEventListener("load", function () { loader.classList.add("hide"); });
-    frame.src = WEB_APP + "?s=" + encodeURIComponent(s);
+    apri();
   }
+
+  /* Apre la scheda. Se Google dà errore (succede con più account Google sul telefono)
+     la riapre da sola senza usare gli account. */
+  function apri() {
+    var url = WEB_APP + "?s=" + encodeURIComponent(s), ok = false, senza = false, timer = null;
+    var puo = "credentialless" in HTMLIFrameElement.prototype;
+    function mostra() { loader.classList.add("hide"); }
+    function vai() {
+      clearTimeout(timer);
+      var f = frame.cloneNode(false);
+      if (senza) f.credentialless = true;
+      f.addEventListener("load", function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          if (ok) return;
+          if (!senza && puo) { senza = true; vai(); } else mostra();
+        }, senza ? 6000 : 5000);
+      });
+      f.src = url;
+      frame.replaceWith(f);
+      frame = f;
+    }
+    // la scheda avvisa quando si è aperta davvero
+    window.addEventListener("message", function (e) {
+      if (e.data !== "sp-ok") return;
+      ok = true; clearTimeout(timer); mostra();
+      try { if (senza) localStorage.setItem("sp_senza", "1"); } catch (x) {}
+    });
+    try { senza = puo && localStorage.getItem("sp_senza") === "1"; } catch (x) {}
+    vai();
+  }
+
+  /* Tasto per installare l'app */
+  (function () {
+    var barra = document.getElementById("inst"), txt = document.getElementById("itxt"), si = document.getElementById("si"), no = document.getElementById("no");
+    var ua = navigator.userAgent, invito = null;
+    var dentro = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (dentro || !s) return;
+    function apriBarra(t, tasto) { txt.textContent = t; si.hidden = !tasto; si.style.display = tasto ? "" : "none"; if (tasto) si.textContent = tasto; barra.hidden = false; document.body.classList.add("barra"); }
+    function chiudi() { barra.hidden = true; document.body.classList.remove("barra"); }
+    no.onclick = chiudi;
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); invito = e; apriBarra("Installa l'app sul telefono", "Installa"); });
+    window.addEventListener("appinstalled", chiudi);
+    si.onclick = function () {
+      if (invito) { invito.prompt(); invito.userChoice.then(function (r) { invito = null; if (r.outcome === "accepted") chiudi(); }); return; }
+      location.href = "intent://" + location.host + location.pathname + "?s=" + encodeURIComponent(s) + "#Intent;scheme=https;package=com.android.chrome;end";
+    };
+    if (/iPhone|iPad|iPod/.test(ua)) apriBarra(/CriOS|FxiOS|FBAN|Instagram/.test(ua) ? "Per installarla apri questo link in Safari" : "Per installarla: tasto Condividi, poi Aggiungi alla schermata Home", "");
+    else if (/Android/.test(ua) && /; wv\)|FBAN|Instagram/.test(ua)) apriBarra("Per installarla aprila in Chrome", "Apri Chrome");
+  })();
 </script>
 </body>
 </html>
