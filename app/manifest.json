@@ -1,6 +1,6 @@
 {
-  "name": "SP Coaching",
-  "short_name": "SP Coaching",
+  "name": "SP System",
+  "short_name": "SP System",
   "id": "/SPcoaching/app/",
   "start_url": "./",
   "scope": "./",

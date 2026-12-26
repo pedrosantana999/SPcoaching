@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SP Coaching</title>
+<title>SP System</title>
 <script>
   // iPhone usa direttamente il link aperto: il manifest serve solo agli altri
   if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) document.write('<link rel="manifest" href="manifest.json">');
@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="SP Coaching">
+<meta name="apple-mobile-web-app-title" content="SP System">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0d0d0d">
 <style>
@@ -203,7 +203,7 @@ body.hasT .toast{bottom:calc(160px + env(safe-area-inset-bottom,0px))!important}
 
 <div class="wrap">
   <button type="button" class="colbtn" id="colbtn" aria-label="Scegli il colore"><span></span></button>
-  <div class="brand" id="brand">SP Coaching</div>
+  <div class="brand" id="brand">SP System</div>
   <h1 id="title">La tua scheda</h1>
   <div class="meta" id="meta"></div>
   <div id="note"></div>
@@ -689,10 +689,10 @@ google.script.url.getLocation(function(loc){
   // apertura veloce: mostro subito l'ultima versione salvata sul telefono, intanto scarico quella aggiornata
   var c=null;try{c=JSON.parse(localStorage.getItem('spd_'+SID)||'null')}catch(e){}
   if(!SID){$('#view').innerHTML='<div class="sec">Link incompleto: apri il link che ti ha mandato il tuo coach.</div>';return}
-  if(c&&c.days&&c.weeks){D=c;applyQ();startPos();render();restoreT()}
+  if(c&&c.days&&c.weeks){D=senzaVuote(c);applyQ();startPos();render();restoreT()}
   google.script.run
     .withSuccessHandler(function(d){
-      var first=!D;D=d;
+      var first=!D;D=senzaVuote(d);if(st.d>=D.days.length)st.d=0;
       try{localStorage.setItem('spd_'+SID,JSON.stringify(d))}catch(e){}
       applyQ();
       var a=document.activeElement;
@@ -703,6 +703,12 @@ google.script.url.getLocation(function(loc){
     .getData(SID);
 });
 
+/* le giornate del foglio lasciate vuote (nessun esercizio in nessuna settimana) non si vedono */
+function senzaVuote(d){
+  var p=d.days.filter(function(g){return Object.keys(g.byWeek||{}).some(function(w){return ((g.byWeek[w]||{}).items||[]).length})});
+  if(p.length)d.days=p;
+  return d;
+}
 function tabs(){
   var G={all:[['all','Scheda']],guida:[],prog:[]};
   D.extra.forEach(function(x,i){G.guida.push(['x'+i,x.tab])});
@@ -727,7 +733,7 @@ function renderNav(G){
 function render(){
   var i=D.info;
   applyTheme(myCol()||i.colore||'blu');
-  $('#brand').textContent=D.coach+(i.titolo?' · '+cap(i.titolo):'');
+  $('#brand').textContent='SP System'+(i.titolo?' · '+cap(i.titolo):'');
   $('#title').textContent=i.nome?'Scheda di '+cap(i.nome):cap(D.file);
   $('#meta').innerHTML=i.meta.map(function(t){return '<span class="pill">'+esc(t)+'</span>'}).join('');
   $('#note').innerHTML=i.note?'<div class="note"><b>Note del coach.</b> '+esc(i.note)+'</div>':'';
@@ -810,10 +816,11 @@ function markDone(i,it){
 /* all'apertura: la prima settimana non ancora finita (all'inizio la settimana 1) e la prima giornata ancora da fare */
 function startPos(){
   st.w=D.weeks.length?D.weeks[0].n:null;st.d=0;
-  function dayDone(day,w){return ((day.byWeek[w]||{items:[]}).items).some(function(it){return !it.info&&isDone(it)})}
+  function veri(day,w){return ((day.byWeek[w]||{}).items||[]).filter(function(it){return !it.info})}
   for(var i=0;i<D.weeks.length;i++){
-    var w=D.weeks[i].n, k=-1;
-    for(var j=0;j<D.days.length;j++)if(!dayDone(D.days[j],w)){k=j;break}
+    var w=D.weeks[i].n, k=-1, pieni=D.days.filter(function(g){return veri(g,w).length}).length;
+    if(!pieni)continue;
+    for(var j=0;j<D.days.length;j++){var v=veri(D.days[j],w);if(v.length&&!v.some(isDone)){k=j;break}}
     if(k>=0){st.w=w;st.d=k;return}
     st.w=w;
   }
