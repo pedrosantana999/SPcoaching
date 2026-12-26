@@ -100,19 +100,21 @@
   (function () {
     var barra = document.getElementById("inst"), txt = document.getElementById("itxt"), si = document.getElementById("si"), no = document.getElementById("no");
     var ua = navigator.userAgent, invito = null;
+    // il browser Samsung e quelli dentro le altre app creano solo un collegamento: si passa a Chrome
+    var altro = /Android/.test(ua) && /SamsungBrowser|; wv\)|FBAN|Instagram|Firefox|OPR\/|EdgA/.test(ua);
     var dentro = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
     if (dentro || !s) return;
     function apriBarra(t, tasto) { txt.textContent = t; si.hidden = !tasto; si.style.display = tasto ? "" : "none"; if (tasto) si.textContent = tasto; barra.hidden = false; document.body.classList.add("barra"); }
     function chiudi() { barra.hidden = true; document.body.classList.remove("barra"); }
     no.onclick = chiudi;
-    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); invito = e; apriBarra("Installa l'app sul telefono", "Installa"); });
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); if (altro) return; invito = e; apriBarra("Installa l'app sul telefono", "Installa"); });
     window.addEventListener("appinstalled", chiudi);
     si.onclick = function () {
       if (invito) { invito.prompt(); invito.userChoice.then(function (r) { invito = null; if (r.outcome === "accepted") chiudi(); }); return; }
       location.href = "intent://" + location.host + location.pathname + "?s=" + encodeURIComponent(s) + "#Intent;scheme=https;package=com.android.chrome;end";
     };
     if (/iPhone|iPad|iPod/.test(ua)) apriBarra(/CriOS|FxiOS|FBAN|Instagram/.test(ua) ? "Per installarla apri questo link in Safari" : "Per installarla: tasto Condividi, poi Aggiungi alla schermata Home", "");
-    else if (/Android/.test(ua) && /; wv\)|FBAN|Instagram/.test(ua)) apriBarra("Per installarla aprila in Chrome", "Apri Chrome");
+    else if (altro) apriBarra("Per installarla come app aprila in Chrome", "Apri Chrome");
   })();
 </script>
 </body>
