@@ -1340,7 +1340,7 @@ var Percorso=(function(){
       var v=i.value.trim().replace(',','.'),q=Number(v);
       if(!v||!(q>=30&&q<=250)){x.textContent='Scrivi un peso valido, per esempio 81,8';return}
       b.disabled=true;x.textContent='Salvo…';
-      google.script.run.withSuccessHandler(function(r){dati.peso=r;if(document.contains(b))peso(el,'Salvato')})
+      google.script.run.withSuccessHandler(function(r){dati.peso=r;try{localStorage.setItem('spc_'+id,JSON.stringify(dati))}catch(e){}if(document.contains(b))peso(el,'Salvato')})
         .withFailureHandler(function(er){b.disabled=false;x.textContent='Non salvato: '+(er&&er.message||'riprova')}).salvaPesoApp(id,q);
     };
   }
@@ -1540,7 +1540,13 @@ var Percorso=(function(){
   /* usato da Index nella sezione Muscoli */
   function sesso(){return (dati.corpo&&dati.corpo.sesso)||''}
   function muscoli(el,o,prima){o.id='m3';o.strati=[{c:'#5f646c',y:0,h:860}];var c=el.querySelector('#m3');if(prima&&c)c.getContext('2d').drawImage(prima,0,0);T3.monta(el,[o])}
-  return{load:load,tabs:tabs,view:view,sesso:sesso,ok3d:T3.ok,riquadro:T3.riquadro,muscoli:muscoli};
+  /* giorni passati dall'ultimo peso: -1 se non si è mai pesato, null se non c'è il foglio del peso o manca la data */
+  function giorniPeso(){
+    if(!dati.peso)return null;var p=dati.peso.punti;if(!p.length)return -1;
+    var u=p[p.length-1].d;if(!u)return null;var o=new Date(),a=u.split('-');
+    return Math.round((Date.UTC(o.getFullYear(),o.getMonth(),o.getDate())-Date.UTC(+a[0],a[1]-1,+a[2]))/864e5);
+  }
+  return{load:load,giorniPeso:giorniPeso,tabs:tabs,view:view,sesso:sesso,ok3d:T3.ok,riquadro:T3.riquadro,muscoli:muscoli};
 })();
 </script>
 <script>
@@ -1562,21 +1568,34 @@ var Percorso=(function(){
     b.innerHTML='<div class="tabs">'+T.map(function(t){return '<button type="button" data-pct="'+t[0]+'" aria-selected="'+(t[0]===tab)+'">'+t[1]+'</button>'}).join('')+'</div><div id="pcb"></div>';
     Percorso.view(tab,document.getElementById('pcb'));
   }
-  function stato(x){on=x;document.body.classList.toggle('pcon',on);if(on)mostra();tasto()}
+  function oggi(){var o=new Date();return o.getFullYear()+'-'+(o.getMonth()+1)+'-'+o.getDate()}
+  /* avviso del peso: compare quando è passata una settimana; con la X torna il giorno dopo */
+  function avviso(){
+    var a=document.getElementById('pav'),n=Percorso.giorniPeso(),v='';
+    try{v=localStorage.getItem('spc_avviso')||''}catch(e){}
+    if(n===null||(n>=0&&n<7)||v===oggi()){if(a)a.remove();return}
+    if(!a){a=document.createElement('div');a.id='pav';a.setAttribute('role','status');var t=document.getElementById('tabs');t.parentNode.insertBefore(a,t)}
+    a.innerHTML='<div><b>È ora di pesarti</b><span>'+(n<0?'Segna il tuo primo peso.':'L\'ultimo peso è di '+n+' giorni fa.')+'</span></div><button type="button" data-pav="si">Segna il peso</button><button type="button" data-pav="no" aria-label="Chiudi">✕</button>';
+  }
+  function stato(x){on=x;document.body.classList.toggle('pcon',on);if(on)mostra();else avviso();tasto()}
   document.addEventListener('click',function(ev){
     var b=ev.target.closest&&ev.target.closest('button');if(!b)return;
-    if(b.hasAttribute('data-pcnav')){ev.stopPropagation();stato(true);window.scrollTo(0,0)}
+    if(b.hasAttribute('data-pav')){ev.stopPropagation();
+      if(b.getAttribute('data-pav')==='si'){tab='pc-peso';stato(true);window.scrollTo(0,0)}
+      else{try{localStorage.setItem('spc_avviso',oggi())}catch(e){}document.getElementById('pav').remove()}}
+    else if(b.hasAttribute('data-pcnav')){ev.stopPropagation();stato(true);window.scrollTo(0,0)}
     else if(b.hasAttribute('data-pct')){ev.stopPropagation();tab=b.getAttribute('data-pct');mostra()}
     else if(b.hasAttribute('data-tab')&&on)stato(false);
   },true);
   new MutationObserver(tasto).observe(document.body,{childList:true,subtree:true});
   google.script.url.getLocation(function(l){
     var s=l&&l.parameter&&l.parameter.s;if(!s)return;
-    Percorso.load(s,function(){pronto=true;tasto();var a=document.activeElement;if(on&&!(a&&a.tagName==='INPUT'))mostra();if(!on&&window.st&&st.tab==='mus'&&window.render)render()});
+    Percorso.load(s,function(){pronto=true;tasto();avviso();var a=document.activeElement;if(on&&!(a&&a.tagName==='INPUT'))mostra();if(!on&&window.st&&st.tab==='mus'&&window.render)render()});
   });
 })();
 </script>
-<style>body.pcon #tabs,body.pcon #view{display:none}body:not(.pcon) #pcv{display:none}#pcb{margin-top:14px}</style>
+<style>#pav{display:flex;align-items:center;gap:8px;margin:12px 0;padding:12px 6px 12px 14px;border:1px solid var(--acc);border-radius:12px}#pav div{flex:1;font-size:14px;line-height:1.3}#pav b,#pav span{display:block}#pav span{color:var(--mute);font-size:13px;margin-top:2px}#pav button{border:0;border-radius:10px;font:700 14px Arial,sans-serif;min-height:44px;padding:0 12px;background:none;color:var(--acc);border:1.5px solid var(--acc)}#pav [data-pav=no]{border:0;color:var(--mute);min-width:40px;padding:0}
+body.pcon #tabs,body.pcon #view,body.pcon #pav{display:none}body:not(.pcon) #pcv{display:none}#pcb{margin-top:14px}</style>
 
 <script>
   /* Tasto per installare l'app */
