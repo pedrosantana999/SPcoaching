@@ -289,7 +289,9 @@ function ph(h){h=h.toUpperCase();
 function fmt(x){return String(x).replace('.',',')}
 function num(s){return parseFloat(String(s).replace(',','.'))}
 function nums(s){var m=String(s||'').match(/\d+(?:[.,]\d+)?/g)||[];return m.map(num)}
-function repsList(s){return String(s||'').split(/[\/,;\s]+/).filter(Boolean).map(function(t){return /^\d+$/.test(t)?parseInt(t,10):null})}
+/* "6x4" scritto a mano = 4 ripetizioni per 6 serie */
+function espandi(s){return String(s||'').replace(/(\d+)\s*[xX×]\s*(\d+)/g,function(m,n,q){return +n>=1&&+n<=20?Array(+n+1).join(q+'/').slice(0,-1):m})}
+function repsList(s){return espandi(s).split(/[\/,;\s]+/).filter(Boolean).map(function(t){return /^\d+$/.test(t)?parseInt(t,10):null})}
 function pick(arr,re,key){for(var i=0;i<arr.length;i++)if(re.test(arr[i][key]))return arr[i];return null}
 function showVal(it,re){var s=pick(it.show||[],re,'h');return s?s.v:''}
 var RE_REPS=/^REPS ESEGUITE$/i, RE_LOAD=/^CARICO( ESEGUITO)?$/i;
@@ -318,16 +320,18 @@ function nSets(it){
 /* LAVORO come elenco di serie: "2x6 + 1x5" -> ['6','6','5'], "1x4 + 1 max rep" -> ['4','max'] */
 function planOf(it){
   var t=showVal(it,/^LAVORO$/i), out=[];
+  var el=t.match(/^\s*\d+(?:\s*[,\/]\s*\d+){2,}(?!\s*[xX×])/);   // serie scritte una per una: "2,3,2,3"
+  if(el)return el[0].match(/\d+/g).slice(0,20);
   t.split(/[+;]/).forEach(function(p){
     var re=/(\d+)\s*[xX×]\s*(\d+(?:\s*[\/\-–]\s*\d+)?|max\w*|amrap)?/gi, m, hit=false;
     while((m=re.exec(p))){
       hit=true;
       var n=+m[1], tg=(m[2]||'').replace(/\s+/g,'');
-      for(var i=0;i<n&&out.length<12;i++)out.push(tg);
+      for(var i=0;i<n&&out.length<20;i++)out.push(tg);
     }
     if(hit)return;
     m=p.match(/^\s*(\d+)\s*(?:max|amrap|serie|set|top)/i);
-    if(m){var tg2=/max|amrap/i.test(p)?'max':'';for(var j=0;j<+m[1]&&out.length<12;j++)out.push(tg2);return}
+    if(m){var tg2=/max|amrap/i.test(p)?'max':'';for(var j=0;j<+m[1]&&out.length<20;j++)out.push(tg2);return}
     if(/^\s*(?:max|amrap|top\s*set|back)/i.test(p))out.push(/max|amrap/i.test(p)?'max':'');
   });
   return out;
@@ -463,12 +467,12 @@ function prUpdate(card,it){
 /* ---------- campi per serie ---------- */
 function seriesMode(it){
   var N=nSets(it);
-  return (N>=1&&N<=6&&inp(it,RE_REPS)&&inp(it,RE_LOAD))?N:0;
+  return (N>=1&&N<=20&&inp(it,RE_REPS)&&inp(it,RE_LOAD))?N:0;
 }
 function tokens(v,sep){return String(v||'').split(sep).map(function(t){return t.trim()}).filter(function(t){return t!==''})}
 function seriesHtml(it,k,N){
   var ri=inp(it,RE_REPS), ci=inp(it,RE_LOAD);
-  var rt=tokens(ri.v,/[\/,;\s]+/), lt=tokens(ci.v,'/').map(function(t){return t.replace(/\s*kg$/i,'')});
+  var rt=tokens(espandi(ri.v),/[\/,;\s]+/), lt=tokens(ci.v,'/').map(function(t){return t.replace(/\s*kg$/i,'')});
   it._pre={r:rt.length>N?rt.slice(0,rt.length-N):[], c:lt.length>N?lt.slice(0,lt.length-N):[]};
   var r=rt.length>N?rt.slice(rt.length-N):rt, c=lt.length>N?lt.slice(lt.length-N):lt;
   var plan=planOf(it), h='', tm=timed(it);
