@@ -266,7 +266,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 </script>
 <script>
 /* prima apertura: il tipo di scheda non si sa ancora, quindi le schede streetlifting (omino alle trazioni) si riconoscono da un'impronta del codice */
-var STREET_=[1536347737, 3691455735];
+var STREET_=[1536347737, 3691455735, 3761333936];
 var TIPO=(function(s){var x=5381;for(var i=0;i<s.length;i++)x=(Math.imul(x,33)^s.charCodeAt(i))>>>0;return STREET_.indexOf(x)>=0?'sl':''})(SCHEDA_);
 var COLORE=CACHE_.colore||'';
 var NOME=CACHE_.nome||'';
