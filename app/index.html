@@ -274,6 +274,8 @@ var D=null, st={tab:'all',w:null,d:0,pd:0};
 function $(s){return document.querySelector(s)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function cap(s){s=String(s||'');return s.charAt(0).toUpperCase()+s.slice(1).toLowerCase()}
+/* nomi di persona: maiuscola a ogni parola */
+function nomeP(s){return String(s||'').toLowerCase().replace(/(^|[\s'’\-(])([^\s'’\-(])/g,function(m,a,b){return a+b.toUpperCase()})}
 function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('on')},1600)}
 function ph(h){h=h.toUpperCase();
   if(h==='REPS ESEGUITE')return 'es. 10/10/8';
@@ -622,7 +624,7 @@ function applyTheme(name){
 applyTheme(myCol()||COLORE);
 
 /* ---------- caricamento ---------- */
-if(NOME)$('#title').textContent=cap(NOME)+', la tua scheda';
+if(NOME)$('#title').textContent=nomeP(NOME)+', la tua scheda';
 (function(){
   var sl=TIPO==='sl', b=document.querySelector('.load .bell'), p=document.querySelector('.load .pull');
   if(b)b.style.display=sl?'none':'';
@@ -736,7 +738,7 @@ function render(){
   var i=D.info;
   applyTheme(myCol()||i.colore||'blu');
   $('#brand').textContent='SP System'+(i.titolo?' · '+cap(i.titolo):'');
-  $('#title').textContent=i.nome?'Scheda di '+cap(i.nome):cap(D.file);
+  $('#title').textContent=i.nome?'Scheda di '+nomeP(i.nome):nomeP(D.file);
   $('#meta').innerHTML=i.meta.map(function(t){return '<span class="pill">'+esc(t)+'</span>'}).join('');
   $('#note').innerHTML=i.note?'<div class="note"><b>Note del coach.</b> '+esc(i.note)+'</div>':'';
   var G=tabs(),gk=grpOf(st.tab);
@@ -1297,7 +1299,7 @@ var Percorso=(function(){
   function n(x){return String(Math.round(x*10)/10).replace('.',',')}
   function mig(x){return String(Math.round(x)).replace(/\B(?=(\d{3})+$)/g,'.')}
   function seg(x){x=Math.round(x*10)/10;return x>0?'+'+n(x):x<0?'−'+n(-x):'0'}
-  function gg(d){if(!d)return '';var p=d.split('-');return +p[2]+'/'+ +p[1]}
+  function gg(d){if(!d)return '';var p=d.split('-');return +p[2]+' '+['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'][p[1]-1]}
   function tabs(){
     var t=[];
     if(dati.peso)t.push(['pc-peso','Peso']);
@@ -1513,10 +1515,10 @@ var Percorso=(function(){
   })();
   function tabella(tit,righe,date,nota){
     var ult=0;righe.forEach(function(r){r.v.forEach(function(x,i){if(x!==null&&i>ult)ult=i})});
-    var h='<div class="pc"><h3>'+tit+'</h3>'+(nota?'<p class="pcm">'+nota+'</p>':'')+'<table class="pct"><tr><th></th><th>Inizio'+(date[0]?'<br>'+gg(date[0]):'')+'</th>'+(ult?'<th>Ultimo'+(date[ult]?'<br>'+gg(date[ult]):'')+'</th><th>Diff.</th>':'')+'</tr>';
+    var h='<div class="pc"><h3>'+tit+'</h3>'+(nota?'<p class="pcm">'+nota+'</p>':'')+'<table class="pct"><tr><th></th><th>Prima<br>misura'+(date[0]?'<br>'+gg(date[0]):'')+'</th>'+(ult?'<th>Ultima<br>misura'+(date[ult]?'<br>'+gg(date[ult]):'')+'</th><th>Cambio</th>':'')+'</tr>';
     righe.forEach(function(r){
       var a=r.v[0],z=null;for(var i=r.v.length-1;i>0;i--)if(r.v[i]!==null){z=r.v[i];break}
-      var u=r.u?(/^[\/%°]/.test(r.u)?'':' ')+e(r.u):'';
+      var ru=r.u==='1-5'?'/5':r.u,u=ru?(/^[\/%°]/.test(ru)?'':' ')+e(ru):'';
       function val(q){return q===null?'–':r.u==='sn'?(q?'Sì':'No'):n(q)+u}
       h+='<tr><td>'+e(r.n)+(r.t?'<div class="pcm">'+e(r.t)+'</div>':'')+'</td><td>'+val(a)+'</td>'+(ult?'<td>'+val(z)+'</td><td><b>'+(a===null||z===null?'–':r.u==='sn'?(z>a?'Migliorato':z<a?'Peggiorato':'='):seg(z-a))+'</b></td>':'')+'</tr>';
     });
@@ -1530,7 +1532,7 @@ var Percorso=(function(){
       if(c.grasso)h+=omino(c);el.innerHTML=h;return tocca(el,c);}
     if(tab==='pc-test'){
       if(dati.test)h+=prove(dati.test);
-      if(dati.mob)h+=tabella('Mobilità e movimento',dati.mob.righe,dati.mob.date,'Punteggio da 0 a 3: 3 è il movimento corretto. Sì = test superato.');}
+      if(dati.mob)h+=tabella('Mobilità e movimento',dati.mob.righe,dati.mob.date,(dati.mob.righe.some(function(r){return r.u==='1-5'})?'Punteggio da 1 a 5: 5 è il movimento pulito e controllato.':'Punteggio da 0 a 3: 3 è il movimento corretto.')+' Sì = test superato.');}
     if(tab==='pc-cal'&&dati.fabb){var f=dati.fabb;
       h='<div class="pc"><h3>Fabbisogno giornaliero</h3><div class="pck">'+mig(f.kcal)+' kcal</div><p class="pcm">Le calorie stimate per mantenere il tuo peso'+(f.peso?', calcolate su '+n(f.peso)+' kg':'')+'.</p>'+
         (f.basale?'<table class="pct"><tr><td>Metabolismo basale</td><td>'+mig(f.basale)+' kcal</td></tr></table>':'')+
