@@ -652,7 +652,7 @@ function syncBar(){
   el.textContent=(Qbusy?'⟳ Invio in corso… ':'☁ Senza rete: ')+n+(n===1?' dato salvato sul telefono':' dati salvati sul telefono')+(Qbusy?'':(n===1?', lo invio':', li invio')+' appena torna la connessione');
 }
 function queueSave(r,x,val,old,rec){
-  Q[r+'_'+x.c]={r:r,c:x.c,v:val,t:Date.now()};qStore();
+  Q[r+'_'+x.c]={r:r,c:x.c,v:val,t:Date.now()};SALVATO=Date.now();qStore();
   flushQ(function(ok,offline){
     if(ok)toast(rec?'🏆 Nuovo record! Salvato':'Salvato');
     else if(offline)toast('Salvato sul telefono');
@@ -666,7 +666,7 @@ function flushQ(cb,mine){
   var k=keys[0], e=Q[k];
   google.script.run
     .withSuccessHandler(function(){
-      if(Q[k]&&Q[k].t===e.t)delete Q[k];qStore();Qbusy=false;
+      if(Q[k]&&Q[k].t===e.t)delete Q[k];SALVATO=Date.now();qStore();Qbusy=false;
       if(qCount())flushQ(cb,mine);else{syncBar();cb&&cb(true)}
     })
     .withFailureHandler(function(err){
@@ -698,18 +698,40 @@ google.script.url.getLocation(function(loc){
   var c=null;try{c=JSON.parse(localStorage.getItem('spd_'+SID)||'null')}catch(e){}
   if(!SID){$('#view').innerHTML='<div class="sec">Link incompleto: apri il link che ti ha mandato il tuo coach.</div>';return}
   if(c&&c.days&&c.weeks){D=senzaVuote(c);applyQ();startPos();render();restoreT()}
+  aggiorna();
+});
+/* rilegge il foglio: all'apertura e ogni volta che si torna sull'app */
+var AGG=false, AGGT=0, ATTESA=null, SALVATO=0, ULTIMO='';
+function scrivi(){var a=document.activeElement;return !!(a&&a.tagName==='INPUT')}
+function testaBrand(){var i=(D&&D.info)||{};$('#brand').textContent=AGG&&D?'⟳ Aggiorno dal foglio…':'SP System'+(i.titolo?' · '+cap(i.titolo):'')}
+function applica(){
+  var a=ATTESA;ATTESA=null;
+  if(D&&SALVATO>=a.t0){aggiorna();return}   // ha segnato qualcosa intanto: rileggo, così non perdo niente a schermo
+  var first=!D, tx=JSON.stringify(a.d), uguale=tx===ULTIMO&&!qCount();
+  ULTIMO=tx;if(uguale)return;
+  D=senzaVuote(a.d);if(st.d>=D.days.length)st.d=0;
+  try{localStorage.setItem('spd_'+SID,tx)}catch(e){}
+  applyQ();
+  if(first||!TOUCHED)startPos();
+  render();
+  if(first)restoreT();
+}
+function aggiorna(){
+  if(AGG||!SID)return;
+  AGG=true;var t0=Date.now();testaBrand();
   google.script.run
     .withSuccessHandler(function(d){
-      var first=!D;D=senzaVuote(d);if(st.d>=D.days.length)st.d=0;
-      try{localStorage.setItem('spd_'+SID,JSON.stringify(d))}catch(e){}
-      applyQ();
-      var a=document.activeElement;
-      if(first||!(a&&a.tagName==='INPUT')){if(first||!TOUCHED)startPos();render()}
-      if(first)restoreT();
+      AGG=false;AGGT=Date.now();testaBrand();
+      ATTESA={d:d,t0:t0};
+      if(!D||!scrivi())applica();   // se sta scrivendo aspetto che esca dalla casella
     })
-    .withFailureHandler(function(e){if(D)return;$('#view').innerHTML='<div class="sec">'+(!SID?'Link incompleto: apri il link che ti ha mandato il tuo coach.':e.message==='network'?'Non riesco a collegarmi. Controlla la connessione e riapri l\'app.':'La scheda non si è caricata: '+esc(e.message)+'. Riprova tra poco.')+'</div>'})
+    .withFailureHandler(function(e){AGG=false;if(D){testaBrand();return}$('#view').innerHTML='<div class="sec">'+(!SID?'Link incompleto: apri il link che ti ha mandato il tuo coach.':e.message==='network'?'Non riesco a collegarmi. Controlla la connessione e riapri l\'app.':'La scheda non si è caricata: '+esc(e.message)+'. Riprova tra poco.')+'</div>'})
     .getData(SID);
-});
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-AGGT>20000)aggiorna()});
+window.addEventListener('pageshow',function(e){if(e.persisted)aggiorna()});
+document.addEventListener('focusin',function(e){if(e.target.tagName==='INPUT')TOUCHED=true});
+document.addEventListener('focusout',function(){setTimeout(function(){if(ATTESA&&!scrivi())applica()},250)});
 
 /* le giornate del foglio lasciate vuote (nessun esercizio in nessuna settimana) non si vedono */
 function senzaVuote(d){
@@ -741,7 +763,7 @@ function renderNav(G){
 function render(){
   var i=D.info;
   applyTheme(myCol()||i.colore||'blu');
-  $('#brand').textContent='SP System'+(i.titolo?' · '+cap(i.titolo):'');
+  testaBrand();
   $('#title').textContent=i.nome?'Scheda di '+nomeP(i.nome):nomeP(D.file);
   $('#meta').innerHTML=i.meta.map(function(t){return '<span class="pill">'+esc(t)+'</span>'}).join('');
   $('#note').innerHTML=i.note?'<div class="note"><b>Note del coach.</b> '+esc(i.note)+'</div>':'';
