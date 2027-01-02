@@ -844,6 +844,16 @@ function markDone(i,it){
   return sub||card;
 }
 /* all'apertura: la prima settimana non ancora finita (all'inizio la settimana 1) e la prima giornata ancora da fare */
+/* settimana in cui è il cliente: l'ultima dove ha segnato qualcosa, o quella dopo se l'ha finita tutta */
+function settCliente(){
+  var n=D.weeks.length?D.weeks[0].n:1;
+  for(var i=0;i<D.weeks.length;i++){
+    var w=D.weeks[i].n, tot=0, fatte=0;
+    D.days.forEach(function(g){var v=((g.byWeek[w]||{}).items||[]).filter(function(it){return !it.info});if(v.length){tot++;if(v.some(isDone))fatte++}});
+    if(fatte)n=fatte<tot||i===D.weeks.length-1?w:D.weeks[i+1].n;
+  }
+  return n;
+}
 function startPos(){
   st.w=D.weeks.length?D.weeks[0].n:null;st.d=0;
   function veri(day,w){return ((day.byWeek[w]||{}).items||[]).filter(function(it){return !it.info})}
@@ -1182,7 +1192,7 @@ function musDonna(){
 }
 function viewMus(){
   var m3=!!(window.Percorso&&Percorso.muscoli&&Percorso.ok3d());
-  var W=D.mus.weeks;if(st.mw==null||!W.some(function(w){return w.n===st.mw}))st.mw=W[W.length-1].n;
+  var W=D.mus.weeks;if(st.mw==null||!W.some(function(w){return w.n===st.mw})){var q=settCliente();st.mw=(W.filter(function(w){return w.n===q})[0]||W[W.length-1]).n}
   var w=W.filter(function(x){return x.n===st.mw})[0],s=musStats(w);
   var max=Math.max(10,Math.ceil(Math.max.apply(null,MUS.map(function(m){return s[m].tot}))/5)*5);
   var h='<div class="sub">Serie a settimana per ogni muscolo. Le serie dove il muscolo lavora di meno contano a metà (o 0,3 se lavora poco).</div>';
@@ -1277,7 +1287,7 @@ document.addEventListener('click',function(ev){
   if(b.id==='tadd'){var now=Date.now();T.end=(T.end>now?T.end:now)+30000;T.fired=false;saveT();tick();return}
   if(b.id==='tstop'){stopT();return}
   if(b.dataset.rest){startT(+b.dataset.rest,(b.closest('.ex').querySelector('h3')||{}).textContent||'Recupero');return}
-  if(b.dataset.tab){st.tab=b.dataset.tab;render();window.scrollTo(0,0)}
+  if(b.dataset.tab){if(b.dataset.tab==='mus'&&st.tab!=='mus')st.mw=null;st.tab=b.dataset.tab;render();window.scrollTo(0,0)}
   else if(b.dataset.w){TOUCHED=true;st.w=+b.dataset.w;viewTrain()}
   else if(b.dataset.d){TOUCHED=true;st.d=+b.dataset.d;viewTrain()}
   else if(b.dataset.pd){st.pd=+b.dataset.pd;viewProg()}
